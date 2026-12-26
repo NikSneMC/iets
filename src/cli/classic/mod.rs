@@ -54,8 +54,13 @@ pub fn dispatch(name: &str, argv: &[String]) -> i32 {
 /// Execs the real `name` with the same arguments. `nix-fallback = never` makes
 /// this an error instead, so a test can see which cases fall back.
 pub fn fallback(name: &str, argv: &[String], reason: &str) -> ! {
-    log::line(&format!("iets: falling back to {name}: {reason}"));
-    if Session::current().settings().nix_fallback == NixFallback::Never {
+    let session = Session::current();
+    let settings = session.settings();
+    let never_fallback = settings.nix_fallback == NixFallback::Never;
+    if !settings.quiet_fallback || never_fallback {
+        log::line(&format!("iets: falling back to {name}: {reason}"));
+    }
+    if never_fallback {
         log::line(&format!("iets: nix-fallback is never, not running {name}"));
         exit(1)
     }
