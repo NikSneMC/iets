@@ -31,6 +31,7 @@ const KEYS: &[&str] = &[
     "nix-fallback",
     "provenance",
     "pure",
+    "quiet-fallback",
     "shell-gc-root",
     "source-map",
     "workers",
@@ -123,6 +124,8 @@ pub struct Settings {
     /// real Nix. `auto` for what iets does not handle, `always` for every
     /// command, `never` not at all (docs/reference/classic.md).
     pub nix_fallback: NixFallback,
+    /// `quiet-fallback`, `IETS_QUIET_FALLBACK`: Suppress informational fallback messages
+    pub quiet_fallback: bool,
     /// `shell-gc-root`: `nix-shell` and `nix develop` keep the closure they
     /// entered alive with a link in iets's roots store
     /// (docs/explanation/caching.md). `false` keeps none, for a small disk.
@@ -415,6 +418,7 @@ impl Settings {
             pure: c.bool("pure")?.unwrap_or(true),
             nix_bin_dir: env.dir("IETS_NIX_BIN_DIR").or(c.str("nix-bin-dir")?),
             nix_fallback: nix_fallback.unwrap_or(NixFallback::Auto),
+            quiet_fallback: env.flag("IETS_QUIET_FALLBACK", c.bool("quiet-fallback")?, false)?,
             shell_gc_root: c.bool("shell-gc-root")?.unwrap_or(true),
             build_gc_root: c.bool("build-gc-root")?.unwrap_or(true),
             offline: env.set("IETS_OFFLINE"),
@@ -1012,5 +1016,27 @@ mod tests {
     #[test]
     fn the_file_is_the_users() {
         assert!(conf_file().ends_with("iets/iets.toml"));
+    }
+
+    #[test]
+    fn quiet_fallback_can_be_configured() {
+        let d = tempdir().unwrap();
+        let file = user_file(d.path());
+
+        // Default is false.
+        let s = Settings::load_from(&file, &[], &NO_ENV).unwrap();
+        assert!(!s.quiet_fallback);
+
+        // User TOML enables it.
+        fs::write(&file, "quiet-fallback = true\n").unwrap();
+
+        let s = Settings::load_from(&file, &[], &NO_ENV).unwrap();
+        assert!(s.quiet_fallback);
+
+        // Environment overrides TOML.
+        let env = Env(|n| (n == "IETS_QUIET_FALLBACK").then(|| "false".into()));
+
+        let s = Settings::load_from(&file, &[], &env).unwrap();
+        assert!(!s.quiet_fallback);
     }
 }
